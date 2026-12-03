@@ -2314,7 +2314,8 @@ function AwsAlertHandler(...kwargs) {
                             ? aws.httpRequest.headers.find((h) => h.name.toLowerCase() === 'referer')?.value
                             : Object.entries(aws?.httpRequest?.headers || {}).find(
                                   ([k]) => k.toLowerCase() === 'referer'
-                              )?.[1]
+                              )?.[1],
+                        'webaclId': aws?.webaclId
                     });
                 } else {
                     let accessKeyId = aws?.userIdentity?.accessKeyId;
@@ -6469,12 +6470,12 @@ function RealTimeMonitoring() {
                 'agent disconnected': Agent_Disconnect_AlertHandler,
                 'suspicious geolocation ip login success': PulseAlertHandler,
                 'multiple account being disabled or deleted in short period of time': MultipleAccountAlertHandler,
-                'multiple sms request for same source ip': AwsAlertHandler,
-                'azure same user login failed multiple times': Risky_Countries_AlertHandler,
+                // 'multiple sms request for same source ip': AwsAlertHandler,
+                // 'azure same user login failed multiple times': Risky_Countries_AlertHandler,
                 'no log received alert': NoLogAlertHandler,
                 'outgoing ssh/rdp protocol used': FortigateAlertHandler,
                 'gems2': GemsAlertHandler,
-                'multiple server side error for same ip and url': AlicloudAlertHandler,
+                // 'multiple server side error for same ip and url': AlicloudAlertHandler,
                 'potential port scan (local to local)': FortigateAlertHandler,
                 'users failed logon to the same host in 15 mins': WineventAlertHandler,
                 'multiple authentication failures (windows)': WineventAlertHandler,
@@ -6505,7 +6506,21 @@ function RealTimeMonitoring() {
             if (No_Decoder_handler !== null) {
                 No_Decoder_handler({ LogSourceDomain: LogSourceDomain, rawLog: rawLog, summary: summary });
             }
-
+            const Description_handlers = {
+                '{"integration": "aws"': AwsAlertHandler,
+                '{"alicloud": {"__topic__":': AlicloudAlertHandler,
+                '{"azure": {': Risky_Countries_AlertHandler
+            };
+            let Description_handler = null;
+            Object.keys(Description_handlers).forEach((key) => {
+                if (rawLog[0].toLowerCase().includes(key)) {
+                    Description_handler = Description_handlers[key];
+                }
+            });
+            if (Description_handler !== null) {
+                Description_handler({ LogSourceDomain: LogSourceDomain, rawLog: rawLog, summary: summary });
+            }
+            console.log('===', rawLog);
             let LogSource = $('#customfield_10204-val').text().trim().toLowerCase();
             if (LogSource == 'office_365') {
                 Risky_Countries_AlertHandler({ LogSourceDomain: LogSourceDomain, rawLog: rawLog, summary: summary });
