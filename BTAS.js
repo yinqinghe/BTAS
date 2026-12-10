@@ -2304,6 +2304,7 @@ function AwsAlertHandler(...kwargs) {
                         'clientIp': aws?.httpRequest.clientIp,
                         'country': aws?.httpRequest.country,
                         'uri': aws?.httpRequest.uri,
+                        'args': aws?.httpRequest.args,
                         'host': aws?.httpRequest.host,
                         'User-Agent': Array.isArray(aws?.httpRequest?.headers)
                             ? aws.httpRequest.headers.find((h) => h.name.toLowerCase() === 'user-agent')?.value
@@ -2314,6 +2315,11 @@ function AwsAlertHandler(...kwargs) {
                             ? aws.httpRequest.headers.find((h) => h.name.toLowerCase() === 'referer')?.value
                             : Object.entries(aws?.httpRequest?.headers || {}).find(
                                   ([k]) => k.toLowerCase() === 'referer'
+                              )?.[1],
+                        'X-Forwarded-For(real-srcip)': Array.isArray(aws?.httpRequest?.headers)
+                            ? aws.httpRequest.headers.find((h) => h.name.toLowerCase() === 'x-forwarded-for')?.value
+                            : Object.entries(aws?.httpRequest?.headers || {}).find(
+                                  ([k]) => k.toLowerCase() === 'x-forwarded-for'
                               )?.[1],
                         'webaclId': aws?.webaclId
                     });
@@ -2941,6 +2947,7 @@ function Risky_Countries_AlertHandler(...kwargs) {
                 }
                 if (json_alert.hasOwnProperty('office_365')) {
                     let alertExtraInfo;
+                    let office_365 = json_alert['office_365'];
                     if (json_alert['office_365'].hasOwnProperty('Data')) {
                         console.log(JSON.parse(json_alert['office_365']['Data']));
                         let data = JSON.parse(json_alert['office_365']['Data']);
@@ -3042,7 +3049,11 @@ function Risky_Countries_AlertHandler(...kwargs) {
                             ...Parameters_dict
                         };
                     }
-
+                    const props = Array.isArray(office_365?.ModifiedProperties) ? office_365.ModifiedProperties : [];
+                    const ModifiedProperties_parse = Object.fromEntries(
+                        props.map((item) => [item.Name, `"${item.OldValue ?? ''}"-->"${item.NewValue ?? ''}"`])
+                    );
+                    alertExtraInfo = { ...alertExtraInfo, ...ModifiedProperties_parse };
                     acc.push({ alertExtraInfo });
                 }
             } catch (error) {
@@ -4848,7 +4859,6 @@ function CheckPointEmailHandler(...kwargs) {
                     raw_alert += 1;
                 }
                 if (DecoderName == 'workday') {
-                    console.log(result);
                     let workday = result['workday'];
                     acc.push({
                         timestamp: workday['Sign-on_Time'],
@@ -4858,6 +4868,30 @@ function CheckPointEmailHandler(...kwargs) {
                         Device_Type: workday['Device_Type'],
                         Authentication_Type: workday['Authentication_Type'],
                         Authentication_Failure_Message: workday['Authentication_Failure_Message']
+                    });
+                    console.log(acc);
+                }
+                if (DecoderName == 'hkgi_application_log') {
+                    acc.push({
+                        timestamp: result['timestamp'],
+                        event_id: result['event_id'],
+                        event_type: result['event_type'],
+                        user: result['user'],
+                        client_ip: result['client_ip'],
+                        route: result['route'],
+                        request_method: result['request_method'],
+                        status_code: result['status_code'],
+                        model: result['model'],
+                        field_user_name: result['field_user_name'],
+                        field_email: result['field_emailss'],
+                        field_display_name: result['field_display_name'],
+                        field_status: result['field_status'],
+                        field_created_by: result['field_created_by'],
+                        field_emailotp_enabled: result['field_emailotp_enabled'],
+                        auth_step: result['auth_step'],
+                        failure_reason_code: result['failure_reason_code'],
+                        object_id: result['object_id'],
+                        field_created_by: result['field_created_by']
                     });
                     console.log(acc);
                 }
@@ -6440,7 +6474,8 @@ function RealTimeMonitoring() {
                 'cortex-xsiam-json': cortexAlertHandler,
                 'symantec-endpoint-protection': SpemAlertHandler,
                 'aws-keycloak': GoogleAlertHandler,
-                'okta': GoogleAlertHandler
+                'okta': GoogleAlertHandler,
+                'hkgi_application_log': CheckPointEmailHandler
             };
             if (DecoderName.includes('m365-defender-json')) {
                 let decoder_name = [];
