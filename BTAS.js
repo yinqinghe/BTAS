@@ -2297,6 +2297,19 @@ function AwsAlertHandler(...kwargs) {
                         'host': host,
                         'content_type': content
                     });
+                } else if (DecoderName.includes('aws-cloudfront')) {
+                    acc.push({
+                        EventTime: `${aws?.date} ${aws?.time}`,
+                        Host: aws?.cs_Host,
+                        uri: aws?.cs_uri_stem,
+                        method: aws?.cs_method,
+                        protocol: aws?.cs_protocol,
+                        srcip: aws?.c_ip,
+                        status: aws?.sc_status,
+                        Referer: aws?.cs_Referer,
+                        User_Agent: aws?.cs_User_Agent,
+                        bytes: aws?.sc_bytes
+                    });
                 } else if (aws.source == 'waf') {
                     acc.push({
                         'EventTime': formatCurrentDateTime(aws?.timestamp, 'xxx'),
@@ -3745,6 +3758,23 @@ function SangforAlertHandler(...kwargs) {
                         'result': matches.result ? matches.result : undefined
                     };
                     acc.push(data_json);
+                } else if (DecoderName == 'f5-asm-cef') {
+                    let data_json = {
+                        'Event time': logArray.slice(0, 3).join(' '),
+                        'src': matches.src ? matches.src : undefined,
+                        'dst': matches.dst ? matches.dst : undefined,
+                        'dpt': matches.dpt ? matches.dpt : undefined,
+                        'dvchost': matches.dvchost ? matches.dvchost : undefined,
+                        'dvc': matches.dvc ? matches.dvc : undefined,
+                        'request': matches.request ? matches.request : undefined,
+                        'requestMethod': matches.requestMethod ? matches.requestMethod : undefined,
+                        'action': matches.act ? matches.act : undefined
+                    };
+                    data_json[matches.cn1Label] = matches.cn1 ? matches.cn1 : undefined;
+                    data_json[matches.cs3Label] = matches.cs3 ? matches.cs3 : undefined;
+                    data_json[matches.cs5Label] = matches.cs5 ? matches.cs5 : undefined;
+                    data_json[matches.cs6Label] = matches.cs6 ? matches.cs6 : undefined;
+                    acc.push(data_json);
                 } else if (window.location.href.includes('macaumss')) {
                     acc.push({
                         'Event time': logArray.slice(0, 3).join(' '),
@@ -4188,8 +4218,6 @@ function MDE365AlertHandler(...kwargs) {
                                 alerts.push(alert_single);
                             }
                         });
-                        console.log('===alerts', alerts);
-
                         let creationTime = GMT8(logObj['incidents']['createdTime'].split('.')[0]);
                         alertInfo_365.push({
                             creationTime: creationTime,
@@ -4274,8 +4302,8 @@ function MDE365AlertHandler(...kwargs) {
             }
             let MDEURL = '';
             if (LogSourceDomain == cachedMappingContent['wwa']) {
-                if (info.alertid && !MDEURL.includes(info.alertid)) {
-                    MDEURL += `https://security.microsoft.com/alerts/${info.alertid}<br>`;
+                if (info.id && !MDEURL.includes(info.id)) {
+                    MDEURL += `https://security.microsoft.com/alerts/${info.id}<br>`;
                 }
                 if (info.incidenturi) {
                     let incident_url = info.incidenturi.replace('hXXps[:]', 'https:') + '<br>';
@@ -6475,7 +6503,8 @@ function RealTimeMonitoring() {
                 'symantec-endpoint-protection': SpemAlertHandler,
                 'aws-keycloak': GoogleAlertHandler,
                 'okta': GoogleAlertHandler,
-                'hkgi_application_log': CheckPointEmailHandler
+                'hkgi_application_log': CheckPointEmailHandler,
+                'f5-asm-cef': SangforAlertHandler
             };
             if (DecoderName.includes('m365-defender-json')) {
                 let decoder_name = [];
